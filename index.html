@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full bg-[#030712]">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoScan IA — Leitor, Guia Orgânico &amp; Pontos de Coleta</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'monospace'],
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    body {
+      background-color: #030712;
+      background-image:
+        radial-gradient(at 15% 0%, rgba(16, 185, 129, 0.16) 0px, transparent 50%),
+        radial-gradient(at 85% 10%, rgba(14, 165, 233, 0.12) 0px, transparent 45%),
+        radial-gradient(at 50% 100%, rgba(6, 78, 59, 0.18) 0px, transparent 55%);
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.65);
+    }
+    .glass-subcard {
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    button, a, label[for] {
+      cursor: pointer;
+    }
+    #reader video {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+      border-radius: 1.15rem;
+    }
+    #reader__dashboard_section_csr,
+    #reader__status_span {
+      display: none !important;
+    }
+    @keyframes scanLine {
+      0%, 100% { transform: translateY(-38px); opacity: 0.75; }
+      50% { transform: translateY(38px); opacity: 1; }
+    }
+    .laser-line {
+      animation: scanLine 2.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="text-slate-100 font-sans min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- TOAST DE NOTIFICAÇÃO FLUTUANTE -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform translate-x-[130%] opacity-0 transition-all duration-300 bg-slate-900/95 backdrop-blur-md border border-emerald-400/40 text-slate-100 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold max-w-xs pointer-events-none">
+    <span id="toastIcon" class="text-lg shrink-0">✅</span>
+    <span id="toastMsg" class="leading-snug">Pronto!</span>
+  </div>
+
+  <!-- NAVBAR SUPERIOR COM ABAS -->
+  <nav class="sticky top-0 z-30 border-b border-white/[0.07] bg-slate-950/90 backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-xl shadow-lg shadow-emerald-500/20">
+            ♻️
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">EcoScan <span class="text-emerald-400">IA</span></h1>
+              <span class="hidden md:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                Coleta Seletiva
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400 hidden sm:block">Embalagens, adubo orgânico &amp; pontos de descarte especial</p>
+          </div>
+        </div>
+
+        <div class="flex lg:hidden items-center gap-2">
+          <span id="totalBadgeMobile" class="text-[11px] bg-slate-900 border border-white/10 text-slate-300 px-2.5 py-1 rounded-full font-semibold">
+            0 itens
+          </span>
+        </div>
+      </div>
+
+      <!-- SELETOR DE ABAS PRINCIPAIS -->
+      <div class="flex items-center justify-between lg:justify-end gap-3">
+        <div class="flex bg-slate-900/90 p-1 rounded-2xl border border-white/10 w-full lg:w-auto overflow-x-auto">
+          <button type="button" onclick="window.switchMainTab('scanner')" id="tab-btn-scanner"
+            class="flex-1 lg:flex-initial whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950 shadow-md transition flex items-center justify-center gap-1.5">
+            <span>📷</span> Scanner
+          </button>
+          <button type="button" onclick="window.switchMainTab('organico')" id="tab-btn-organico"
+            class="flex-1 lg:flex-initial whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold text-amber-200/90 hover:text-amber-100 hover:bg-amber-500/10 transition flex items-center justify-center gap-1.5">
+            <span>🟫</span> Orgânico &amp; Adubo
+          </button>
+          <button type="button" onclick="window.switchMainTab('coleta')" id="tab-btn-coleta"
+            class="flex-1 lg:flex-initial whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold text-sky-200/90 hover:text-sky-100 hover:bg-sky-500/10 transition flex items-center justify-center gap-1.5">
+            <span>📍</span> Pontos de Coleta
+          </button>
+        </div>
+
+        <div class="hidden lg:flex items-center gap-2">
+          <span id="totalBadge" class="text-xs bg-slate-900/90 border border-white/10 text-slate-300 px-3 py-1.5 rounded-full font-semibold">
+            0 itens
+          </span>
+          <span id="camStatus" class="text-xs bg-emerald-950/70 border border-emerald-500/30 text-emerald-300 px-3 py-1.5 rounded-full font-mono flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>Pronto</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- ABA 1: SCANNER & CATÁLOGO DE EMBALAGENS                               -->
+  <!-- ===================================================================== -->
+  <main id="view-scanner" class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- COLUNA ESQUERDA: LEITOR DE CÓDIGO DE BARRAS -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="glass-panel p-5 rounded-3xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Leitor de Código de Barras
+            </h2>
+            <button type="button" onclick="window.restartScanner()" class="text-[11px] text-slate-400 hover:text-emerald-300 font-semibold flex items-center gap-1 transition">
+              🔄 Reiniciar
+            </button>
+          </div>
+
+          <div id="cameraSelectBox" class="hidden">
+            <select id="cameraSelect" onchange="window.changeCamera(this.value)" class="w-full bg-slate-950/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400">
+            </select>
+          </div>
+
+          <!-- VISOR DA CÂMERA -->
+          <div class="relative overflow-hidden rounded-2xl bg-slate-950 border border-white/10 h-60 flex items-center justify-center shadow-inner">
+            <div id="reader" class="w-full h-full"></div>
+
+            <div id="scanOverlay" class="hidden absolute inset-0 pointer-events-none flex flex-col items-center justify-center z-10">
+              <div class="w-[80%] h-28 relative flex items-center justify-center">
+                <span class="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-emerald-400 rounded-tl-lg"></span>
+                <span class="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-emerald-400 rounded-tr-lg"></span>
+                <span class="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-emerald-400 rounded-bl-lg"></span>
+                <span class="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-emerald-400 rounded-br-lg"></span>
+                <div class="laser-line w-[92%] h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_12px_#34d399]"></div>
+              </div>
+              <span class="mt-3 text-[10px] font-semibold bg-slate-950/80 backdrop-blur-sm border border-white/10 text-slate-200 px-3 py-1 rounded-full">
+                Aponte para o código de barras
+              </span>
+            </div>
+
+            <div id="cameraFallback" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/95 z-20">
+              <div class="w-12 h-12 rounded-2xl bg-slate-900 border border-white/10 flex items-center justify-center text-2xl mb-3">
+                📷
+              </div>
+              <p id="cameraFallbackMsg" class="text-xs text-slate-400 mb-4 max-w-xs leading-relaxed">
+                Clique abaixo para ativar a câmera ou digite o código manualmente.
+              </p>
+              <button type="button" onclick="window.startScanner()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold px-5 py-2.5 rounded-xl shadow-lg shadow-emerald-500/20 transition">
+                Ativar Câmera
+              </button>
+            </div>
+          </div>
+
+          <label class="cursor-pointer w-full bg-slate-900/90 hover:bg-slate-800/90 border border-white/10 hover:border-emerald-500/40 text-slate-200 font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition">
+            <span>🖼️</span> Escanear imagem da galeria
+            <input type="file" id="imageInput" accept="image/*" class="hidden" onchange="window.scanFromFile(event)" />
+          </label>
+
+          <div class="pt-3 border-t border-white/[0.07]">
+            <label for="manualBarcode" class="block text-[11px] font-bold text-slate-400 mb-1.5">
+              Ou digite o número do código (GTIN / EAN):
+            </label>
+            <div class="flex gap-2">
+              <input type="text" id="manualBarcode" inputmode="numeric" placeholder="Ex: 7896256600117"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.searchManual(); }"
+                class="flex-1 bg-slate-950/90 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono placeholder:text-slate-600 focus:outline-none focus:border-emerald-400 transition" />
+              <button type="button" onclick="window.searchManual()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-md shadow-emerald-500/15 transition">
+                Buscar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ATALHOS RÁPIDOS PARA AS OUTRAS ABAS -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+          <div onclick="window.switchMainTab('coleta')" class="cursor-pointer group glass-panel p-4 rounded-2xl border border-sky-500/25 hover:border-sky-400/50 bg-gradient-to-br from-sky-950/45 via-slate-900/75 to-slate-950/85 transition flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition">
+                📍
+              </div>
+              <div>
+                <h3 class="text-xs font-extrabold text-sky-200 group-hover:text-sky-100">Remédio, bateria ou óleo?</h3>
+                <p class="text-[11px] text-slate-300 mt-0.5">Ache pontos de coleta perto de você.</p>
+              </div>
+            </div>
+            <span class="text-sky-300 font-extrabold text-sm group-hover:translate-x-1 transition">→</span>
+          </div>
+
+          <div onclick="window.switchMainTab('organico')" class="cursor-pointer group glass-panel p-4 rounded-2xl border border-amber-500/25 hover:border-amber-400/50 bg-gradient-to-br from-amber-950/40 via-slate-900/75 to-slate-950/85 transition flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-amber-900/50 border border-amber-500/30 flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition">
+                🌱
+              </div>
+              <div>
+                <h3 class="text-xs font-extrabold text-amber-200 group-hover:text-amber-100">Restos de comida e cascas?</h3>
+                <p class="text-[11px] text-slate-300 mt-0.5">Veja como fazer adubo na Lixeira Marrom.</p>
+              </div>
+            </div>
+            <span class="text-amber-300 font-extrabold text-sm group-hover:translate-x-1 transition">→</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUNA DIREITA: RESULTADO DO DESCARTE & CADASTRO ASSISTIDO -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- CARD 1: ALIMENTO ENCONTRADO + INSTRUÇÕES DE DESCARTE -->
+        <div id="foodResultCard" class="hidden glass-panel p-6 rounded-3xl space-y-5 border border-emerald-400/40 relative overflow-hidden">
+          <div class="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2.5 py-0.5 rounded-full">
+                  ✓ Produto Cadastrado
+                </span>
+                <span id="resBarcode" class="text-[11px] font-mono bg-slate-950/80 text-slate-300 px-2.5 py-0.5 rounded-full border border-white/10">
+                  EAN: ---
+                </span>
+                <button type="button" id="cosmosBtnResult" onclick="window.openCosmosFromResult()"
+                  class="text-[11px] bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 px-2.5 py-0.5 rounded-full border border-sky-400/30 font-semibold transition">
+                  🌐 Cosmos ↗
+                </button>
+              </div>
+              <h2 id="resName" class="text-xl sm:text-2xl font-extrabold text-white tracking-tight pt-1">---</h2>
+              <p id="resBrand" class="text-xs text-slate-400 font-medium">---</p>
+            </div>
+            <button type="button" onclick="window.editCurrentFood()" class="text-xs bg-slate-800/90 hover:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-xl border border-white/10 font-bold transition shrink-0">
+              ✏️ Editar
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="glass-subcard p-3.5 rounded-2xl">
+              <span class="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Categoria</span>
+              <span id="resCategory" class="text-white font-bold text-sm mt-1 block">---</span>
+            </div>
+            <div class="glass-subcard p-3.5 rounded-2xl">
+              <span class="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Embalagem</span>
+              <span id="resPackage" class="text-white font-bold text-sm mt-1 block">---</span>
+            </div>
+          </div>
+
+          <!-- PAINEL DE LIXEIRA E DESCARTE CORRETO -->
+          <div id="resBinBox" class="p-5 rounded-2xl space-y-3.5 border-2 transition-all">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-black/25 flex items-center justify-center text-3xl shrink-0">
+                <span id="resBinIcon">♻️</span>
+              </div>
+              <div>
+                <span class="text-[10px] uppercase tracking-wider font-extrabold opacity-80 block">Descarte na Lixeira</span>
+                <span id="resBinText" class="text-base sm:text-lg font-extrabold tracking-tight">---</span>
+              </div>
+            </div>
+
+            <div class="bg-slate-950/65 rounded-xl p-4 border border-white/10 space-y-2">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 text-white">
+                ♻️ Como fazer o descarte correto:
+              </span>
+              <ul id="resDisposalSteps" class="text-xs space-y-1.5 list-disc list-inside opacity-95 leading-relaxed">
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD 2: FORMULÁRIO DE CADASTRO COM ASSISTENTE IA -->
+        <div id="registerCard" class="glass-panel p-6 rounded-3xl space-y-4">
+          <div class="border-b border-white/[0.08] pb-3.5 flex items-center justify-between gap-2">
+            <div>
+              <h2 id="formTitle" class="text-base font-extrabold text-white flex items-center gap-2">
+                <span class="text-emerald-400">✨</span> Cadastro Assistido por IA
+              </h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">Digite ou fale o alimento — a IA detecta marca, peso, embalagem e lixeira.</p>
+            </div>
+            <span id="notFoundBadge" class="hidden text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400/40 px-3 py-1 rounded-full font-extrabold uppercase tracking-wider shrink-0">
+              Código Novo!
+            </span>
+          </div>
+
+          <div id="aiHelperBanner" class="bg-gradient-to-r from-emerald-950/90 to-teal-950/70 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-lg shrink-0">
+                🤖
+              </div>
+              <p id="aiHelperText" class="text-[11px] text-emerald-100 leading-snug">
+                Digite ou fale o alimento (ex: <strong>Leite Caixa Tirol 1L</strong>) que eu preencho os campos para você!
+              </p>
+            </div>
+            <button type="button" onclick="window.forceAiComplete()" class="shrink-0 bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold px-3 py-1.5 rounded-xl transition">
+              ✨ Completar
+            </button>
+          </div>
+
+          <form id="foodForm" onsubmit="window.saveFood(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+              <div class="sm:col-span-5">
+                <div class="flex justify-between items-center mb-1.5">
+                  <label class="block text-[11px] font-bold text-slate-300">Código (GTIN/EAN) *</label>
+                  <button type="button" onclick="window.openCosmosLookup()" class="text-[10px] text-sky-400 hover:text-sky-300 font-semibold hover:underline">
+                    Cosmos ↗
+                  </button>
+                </div>
+                <div class="flex gap-1.5">
+                  <input type="text" id="inputBarcode" required placeholder="789..."
+                    oninput="window.aiAnalyzeBarcode(this.value)"
+                    class="w-full bg-slate-950/90 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-400 transition" />
+                  <button type="button" onclick="window.generateTempCode()" title="Gerar código EAN-13 válido" class="bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-[10px] font-bold px-2.5 rounded-xl shrink-0 transition">
+                    Gerar
+                  </button>
+                </div>
+              </div>
+
+              <div class="sm:col-span-7">
+                <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Nome do Alimento *</label>
+                <div class="flex gap-1.5">
+                  <input type="text" id="inputName" required placeholder="Ex: Água com Gás Divinitá 500ml"
+                    oninput="window.aiSmartAssist(this.value)"
+                    class="w-full bg-slate-950/90 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition" />
+                  <button type="button" id="voiceBtn" onclick="window.startVoiceInput()" title="Falar nome do alimento"
+                    class="bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 px-3.5 rounded-xl text-sm shrink-0 transition">
+                    🎤
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <span class="text-[10px] font-semibold text-slate-400 block mb-1.5">Preenchimento rápido de embalagem:</span>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="window.applyPackagePreset('Caixa de Papelão Cartão', 'azul')" class="text-[11px] bg-blue-500/10 hover:bg-blue-500/20 border border-blue-400/25 text-blue-200 px-2.5 py-1 rounded-lg font-medium transition">🟦 Papelão</button>
+                <button type="button" onclick="window.applyPackagePreset('Garrafa PET / Plástico', 'vermelho')" class="text-[11px] bg-red-500/10 hover:bg-red-500/20 border border-red-400/25 text-red-200 px-2.5 py-1 rounded-lg font-medium transition">🟥 Plástico</button>
+                <button type="button" onclick="window.applyPackagePreset('Lata de Alumínio / Aço', 'amarelo')" class="text-[11px] bg-yellow-500/10 hover:bg-yellow-500/20 border border-yellow-400/25 text-yellow-200 px-2.5 py-1 rounded-lg font-medium transition">🟨 Metal</button>
+                <button type="button" onclick="window.applyPackagePreset('Pote / Garrafa de Vidro', 'verde')" class="text-[11px] bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 text-emerald-200 px-2.5 py-1 rounded-lg font-medium transition">🟩 Vidro</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Marca / Peso</label>
+                <input type="text" id="inputBrand" placeholder="Ex: Tirol • 1L"
+                  class="w-full bg-slate-950/90 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Categoria *</label>
+                <select id="inputCategory" class="w-full bg-slate-950/90 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition">
+                  <option value="Bebidas">Bebidas</option>
+                  <option value="Doces & Biscoitos">Doces &amp; Biscoitos</option>
+                  <option value="Grãos & Massas">Grãos &amp; Massas</option>
+                  <option value="Laticínios">Laticínios</option>
+                  <option value="Enlatados & Conservas">Enlatados &amp; Conservas</option>
+                  <option value="Molhos & Temperos">Molhos &amp; Temperos</option>
+                  <option value="Outros Alimentos">Outros Alimentos</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Tipo de Embalagem *</label>
+                <input type="text" id="inputPackage" required placeholder="Preenchido pela IA..."
+                  class="w-full bg-slate-950/90 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Lixeira da Embalagem *</label>
+                <select id="inputBin" class="w-full bg-slate-950/90 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400 transition">
+                  <option value="azul">🟦 Azul (Papel / Papelão)</option>
+                  <option value="vermelho">🟥 Vermelha (Plástico)</option>
+                  <option value="amarelo">🟨 Amarela (Metal / Lata)</option>
+                  <option value="verde">🟩 Verde (Vidro)</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs py-3.5 rounded-xl shadow-lg shadow-emerald-500/20 transition">
+              💾 Salvar Alimento no Cadastro
+            </button>
+          </form>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- SEÇÃO INFERIOR: CATÁLOGO DE EMBALAGENS CADASTRADAS -->
+    <section id="catalogSection" class="glass-panel p-6 rounded-3xl space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+            <span>📦</span> Catálogo de Produtos Cadastrados
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Filtre pela cor da lixeira ou clique em <strong class="text-emerald-300">Ver descarte</strong> para consultar as regras.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex flex-wrap gap-1 bg-slate-950/90 p-1.5 rounded-2xl border border-white/10 text-xs">
+            <button type="button" onclick="window.setBinFilter('all')" id="filter-all" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold transition">Todos</button>
+            <button type="button" onclick="window.setBinFilter('azul')" id="filter-azul" class="px-2.5 py-1.5 rounded-xl text-slate-300 hover:bg-white/5 font-semibold transition">🟦 Papel</button>
+            <button type="button" onclick="window.setBinFilter('vermelho')" id="filter-vermelho" class="px-2.5 py-1.5 rounded-xl text-slate-300 hover:bg-white/5 font-semibold transition">🟥 Plástico</button>
+            <button type="button" onclick="window.setBinFilter('amarelo')" id="filter-amarelo" class="px-2.5 py-1.5 rounded-xl text-slate-300 hover:bg-white/5 font-semibold transition">🟨 Metal</button>
+            <button type="button" onclick="window.setBinFilter('verde')" id="filter-verde" class="px-2.5 py-1.5 rounded-xl text-slate-300 hover:bg-white/5 font-semibold transition">🟩 Vidro</button>
+          </div>
+
+          <div class="relative flex-1 sm:flex-initial">
+            <input type="text" id="filterInput" oninput="window.renderFoodList()" placeholder="Buscar nome, marca ou EAN..."
+              class="w-full sm:w-64 bg-slate-950/90 border border-white/10 rounded-2xl pl-3.5 pr-8 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-emerald-400 transition" />
+            <span class="absolute right-3 top-2 text-slate-500 text-xs">🔍</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-[450px] rounded-2xl border border-white/[0.06]">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="sticky top-0 bg-slate-950/95 backdrop-blur-md z-10">
+            <tr class="border-b border-white/10 text-slate-400 text-[11px] uppercase tracking-wider">
+              <th class="py-3 px-4">GTIN / EAN</th>
+              <th class="py-3 px-4">Alimento &amp; Embalagem</th>
+              <th class="py-3 px-4 hidden md:table-cell">Categoria</th>
+              <th class="py-3 px-4">Lixeira</th>
+              <th class="py-3 px-4 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="foodTableBody" class="divide-y divide-white/[0.05] text-slate-200 bg-slate-900/30">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- ABA 2: LIXEIRA MARROM & GUIA DE DESCARTE ORGÂNICO / ADUBO             -->
+  <!-- ===================================================================== -->
+  <section id="view-organico" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-7">
+
+    <div class="glass-panel p-6 sm:p-8 rounded-3xl border border-amber-500/30 bg-gradient-to-br from-amber-950/55 via-stone-900/80 to-emerald-950/35 relative overflow-hidden">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+        <div class="space-y-2.5 max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-extrabold">
+            <span>🟫</span> Coleta Seletiva — Lixeira Marrom
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            Transforme restos orgânicos em <span class="text-amber-300">adubo rico para plantas</span> 🌱
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Mais de 50% do lixo doméstico é orgânico e não precisa de código de barras: cascas, talos, folhas e borra de café podem virar fertilizante natural em casa, reduzindo o mau cheiro e o volume de lixo.
+          </p>
+        </div>
+
+        <button type="button" onclick="window.switchMainTab('scanner')" class="self-start md:self-center bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shrink-0">
+          ← Voltar ao Scanner
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="glass-panel p-6 rounded-3xl border border-emerald-500/30 space-y-4">
+        <div class="flex items-center gap-3 border-b border-white/[0.08] pb-3.5">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-xl">✅</div>
+          <div>
+            <h3 class="text-base font-extrabold text-emerald-300">Pode virar Adubo (Compostável)</h3>
+            <p class="text-[11px] text-slate-400">Alimentos naturais ricos em nitrogênio e carbono</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div class="glass-subcard p-3 rounded-2xl flex items-start gap-2.5">
+            <span class="text-lg">🍌</span>
+            <div>
+              <strong class="text-white block">Frutas &amp; Cascas</strong>
+              <span class="text-slate-400 text-[11px]">Banana, maçã, mamão, melancia, manga (evite excesso de cítricos).</span>
+            </div>
+          </div>
+          <div class="glass-subcard p-3 rounded-2xl flex items-start gap-2.5">
+            <span class="text-lg">🥕</span>
+            <div>
+              <strong class="text-white block">Legumes &amp; Verduras</strong>
+              <span class="text-slate-400 text-[11px]">Talos, folhas murchas, cascas de batata, cenoura e abóbora.</span>
+            </div>
+          </div>
+          <div class="glass-subcard p-3 rounded-2xl flex items-start gap-2.5">
+            <span class="text-lg">☕</span>
+            <div>
+              <strong class="text-white block">Borra de Café &amp; Chá</strong>
+              <span class="text-slate-400 text-[11px]">Inclusive o filtro de papel e sachês de chá sem grampo metálico.</span>
+            </div>
+          </div>
+          <div class="glass-subcard p-3 rounded-2xl flex items-start gap-2.5">
+            <span class="text-lg">🥚</span>
+            <div>
+              <strong class="text-white block">Cascas de Ovo</strong>
+              <span class="text-slate-400 text-[11px]">Lave, deixe secar e triture bem: fornece cálcio para as plantas.</span>
+            </div>
+          </div>
+          <div class="glass-subcard p-3 rounded-2xl flex items-start gap-2.5 sm:col-span-2">
+            <span class="text-lg">🍂</span>
+            <div>
+              <strong class="text-white block">Matéria Seca (Essencial!)</strong>
+              <span class="text-slate-400 text-[11px]">Folhas secas, serragem natural, palha ou papelão sem tinta para absorver umidade e evitar cheiro.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-panel p-6 rounded-3xl border border-rose-500/25 space-y-4">
+        <div class="flex items-center gap-3 border-b border-white/[0.08] pb-3.5">
+          <div class="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-xl">🚫</div>
+          <div>
+            <h3 class="text-base font-extrabold text-rose-300">Evite na Composteira Caseira</h3>
+            <p class="text-[11px] text-slate-400">Itens que atraem insetos ou prejudicam o solo</p>
+          </div>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+          <div class="glass-subcard p-3 rounded-2xl flex items-center gap-3">
+            <span class="text-lg">🥩</span>
+            <div>
+              <strong class="text-white">Carnes, Ossos e Laticínios:</strong>
+              <span class="text-slate-400"> Demoram para decompor e geram mau cheiro forte.</span>
+            </div>
+          </div>
+          <div class="glass-subcard p-3 rounded-2xl flex items-center gap-3">
+            <span class="text-lg">🍟</span>
+            <div>
+              <strong class="text-white">Frituras, Óleos e Molhos Gordurosos:</strong>
+              <span class="text-slate-400"> Impermeabilizam a terra e impedem a entrada de oxigênio.</span>
+            </div>
+          </div>
+          <div class="glass-subcard p-3 rounded-2xl flex items-center gap-3">
+            <span class="text-lg">🏷️</span>
+            <div>
+              <strong class="text-white">Etiquetas Adesivas e Saquinhos Plásticos:</strong>
+              <span class="text-slate-400"> Lembre-se de tirar os adesivos das cascas de frutas antes de jogar.</span>
+            </div>
+          </div>
+          <div class="glass-subcard p-3 rounded-2xl flex items-center gap-3">
+            <span class="text-lg">🐾</span>
+            <div>
+              <strong class="text-white">Fezes de Cães e Gatos:</strong>
+              <span class="text-slate-400"> Podem conter parasitas e não devem ir no adubo de hortas e vasos.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-panel p-6 sm:p-7 rounded-3xl border border-amber-500/25 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+            <span>🪴</span> Passo a Passo: Como fazer adubo caseiro sem mau cheiro
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">Método simples usando um balde com tampa ou vaso grande</p>
+        </div>
+        <span class="text-[11px] font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-200 border border-amber-500/30 self-start">
+          Pronto em 45 a 60 dias
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass-subcard p-4 rounded-2xl space-y-2 border-t-2 border-t-amber-400">
+          <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300">Passo 1</span>
+          <h4 class="text-sm font-extrabold text-white">Pique bem os restos</h4>
+          <p class="text-xs text-slate-400 leading-relaxed">Corte cascas e talos em pedaços pequenos para acelerar a decomposição.</p>
+        </div>
+        <div class="glass-subcard p-4 rounded-2xl space-y-2 border-t-2 border-t-amber-400">
+          <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300">Passo 2</span>
+          <h4 class="text-sm font-extrabold text-white">Regra do 2 para 1</h4>
+          <p class="text-xs text-slate-400 leading-relaxed">Para cada <strong class="text-slate-200">1 medida úmida</strong>, cubra com <strong class="text-slate-200">2 medidas de folhas secas ou serragem</strong>.</p>
+        </div>
+        <div class="glass-subcard p-4 rounded-2xl space-y-2 border-t-2 border-t-emerald-400">
+          <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">Passo 3</span>
+          <h4 class="text-sm font-extrabold text-white">Misture 1x por semana</h4>
+          <p class="text-xs text-slate-400 leading-relaxed">Mexa uma vez por semana para oxigenar e manter a compostagem saudável.</p>
+        </div>
+        <div class="glass-subcard p-4 rounded-2xl space-y-2 border-t-2 border-t-emerald-400">
+          <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">Passo 4</span>
+          <h4 class="text-sm font-extrabold text-white">Colha o adubo</h4>
+          <p class="text-xs text-slate-400 leading-relaxed">Quando ficar escuro e com cheiro de terra de floresta, use nos vasos!</p>
+        </div>
+      </div>
+
+      <div class="bg-gradient-to-r from-amber-950/60 to-emerald-950/60 border border-amber-400/25 rounded-2xl p-4 flex items-start gap-3">
+        <span class="text-2xl">💧</span>
+        <div class="text-xs">
+          <strong class="text-amber-200 block text-sm">Dica Bônus: Adubo Rápido de Casca de Banana</strong>
+          <span class="text-slate-300 leading-relaxed">
+            Ferva 3 cascas de banana picadas em 1 litro de água por 10 minutos, espere esfriar, coe e regue suas plantas a cada 15 dias.
+          </span>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- ABA 3: PONTOS DE COLETA (REMÉDIOS, BATERIAS & ÓLEO DE COZINHA)        -->
+  <!-- ===================================================================== -->
+  <section id="view-coleta" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-7">
+
+    <div class="glass-panel p-6 sm:p-8 rounded-3xl border border-sky-500/30 bg-gradient-to-br from-sky-950/55 via-slate-900/85 to-emerald-950/35 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-2 max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-200 text-xs font-extrabold">
+            <span>📍</span> Logística Reversa &amp; Descarte Especial
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            Encontre pontos de coleta para <span class="text-sky-300">remédios, baterias e óleo</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Informe sua cidade ou use o GPS para localizar os pontos de entrega voluntária (PEVs) e farmácias credenciadas mais próximos.
+          </p>
+        </div>
+
+        <button type="button" onclick="window.switchMainTab('scanner')" class="self-start md:self-center bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shrink-0">
+          ← Voltar ao Scanner
+        </button>
+      </div>
+
+      <!-- BARRA DE LOCALIZAÇÃO DO USUÁRIO -->
+      <div class="bg-slate-950/75 border border-white/10 p-4 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div class="flex-1 flex items-center gap-2.5 bg-slate-900/90 border border-white/10 rounded-xl px-3.5 py-2.5">
+          <span class="text-sky-400 text-base">🏙️</span>
+          <input type="text" id="collectionCityInput" placeholder="Digite sua cidade ou bairro (ex: Londrina PR, Centro...)"
+            oninput="window.updateCollectionLinks()"
+            class="w-full bg-transparent text-xs text-white placeholder:text-slate-500 focus:outline-none" />
+        </div>
+
+        <button type="button" onclick="window.useMyLocationForPoints()" id="geoBtn"
+          class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2 shrink-0">
+          <span>🎯</span> Usar minha localização atual
+        </button>
+      </div>
+      <p id="geoStatusText" class="text-[11px] text-emerald-300 font-semibold hidden">
+        📍 Localização detectada! Clique em qualquer botão "Ver no Mapa" abaixo.
+      </p>
+    </div>
+
+    <!-- FILTRO POR CATEGORIA DE DESCARTE ESPECIAL -->
+    <div class="flex flex-wrap gap-2">
+      <button type="button" onclick="window.filterSpecialWaste('all')" id="sw-filter-all" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-sky-500 text-slate-950 shadow-md transition">
+        Todos os Materiais
+      </button>
+      <button type="button" onclick="window.filterSpecialWaste('remedio')" id="sw-filter-remedio" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900/90 border border-white/10 text-slate-300 hover:text-white transition">
+        💊 Remédios Vencidos
+      </button>
+      <button type="button" onclick="window.filterSpecialWaste('bateria')" id="sw-filter-bateria" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900/90 border border-white/10 text-slate-300 hover:text-white transition">
+        🔋 Pilhas &amp; Baterias
+      </button>
+      <button type="button" onclick="window.filterSpecialWaste('oleo')" id="sw-filter-oleo" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900/90 border border-white/10 text-slate-300 hover:text-white transition">
+        🛢️ Óleo de Cozinha
+      </button>
+    </div>
+
+    <!-- CARDS INTERATIVOS DOS 3 MATERIAIS -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+      <!-- CARD 1: REMÉDIOS VENCIDOS -->
+      <div id="card-sw-remedio" class="glass-panel p-6 rounded-3xl border border-rose-500/30 flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-2xl">💊</div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-400/25">
+              Farmácias &amp; UBS
+            </span>
+          </div>
+
+          <div>
+            <h3 class="text-lg font-extrabold text-white">Medicamentos Vencidos ou em Desuso</h3>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              Nunca jogue comprimidos, xaropes ou pomadas no vaso sanitário ou lixo comum — eles contaminam a água e o solo.
+            </p>
+          </div>
+
+          <div class="glass-subcard p-3.5 rounded-2xl space-y-2 text-xs">
+            <span class="font-extrabold text-rose-200 block text-[11px] uppercase tracking-wider">Onde entregar &amp; como preparar:</span>
+            <ul class="text-slate-300 space-y-1.5 list-disc list-inside text-[11px] leading-relaxed">
+              <li><strong>Onde levar:</strong> Grandes redes de farmácias (Droga Raia, Drogasil, Pague Menos, Panvel, Nissei) e Unidades Básicas de Saúde (UBS).</li>
+              <li><strong>Caixas e bulas:</strong> Se não tiveram contato com o remédio, vão direto na <strong>Lixeira Azul (Papel)</strong>.</li>
+              <li><strong>Cartelas e frascos:</strong> Leve lacrados até o coletor da farmácia.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2">
+          <button type="button" onclick="window.openCollectionMap('remedio')"
+            class="w-full bg-rose-500 hover:bg-rose-400 text-slate-950 font-extrabold text-xs py-3 px-4 rounded-xl shadow-lg shadow-rose-500/20 transition flex items-center justify-center gap-2">
+            <span>🗺️</span> Ver Farmácias Coletoras no Mapa ↗
+          </button>
+          <button type="button" onclick="window.openExternalUrl('https://logmed.org.br/')"
+            class="w-full bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-slate-200 font-bold text-[11px] py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-1.5">
+            <span>🌐</span> Portal Oficial LogMed (Busca por CEP) ↗
+          </button>
+        </div>
+      </div>
+
+      <!-- CARD 2: PILHAS E BATERIAS -->
+      <div id="card-sw-bateria" class="glass-panel p-6 rounded-3xl border border-amber-500/30 flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-2xl">🔋</div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/25">
+              Lixeira Laranja / PEV
+            </span>
+          </div>
+
+          <div>
+            <h3 class="text-lg font-extrabold text-white">Pilhas, Baterias &amp; Eletrônicos</h3>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              Contêm metais pesados (chumbo, cádmio, mercúrio e lítio) que podem vazar e causar incêndios em caminhões de lixo.
+            </p>
+          </div>
+
+          <div class="glass-subcard p-3.5 rounded-2xl space-y-2 text-xs">
+            <span class="font-extrabold text-amber-200 block text-[11px] uppercase tracking-wider">Onde entregar &amp; segurança:</span>
+            <ul class="text-slate-300 space-y-1.5 list-disc list-inside text-[11px] leading-relaxed">
+              <li><strong>Onde levar:</strong> Supermercados, lojas de eletrônicos, shoppings, operadoras de celular e Ecopontos municipais.</li>
+              <li><strong>Dica de segurança:</strong> Cole um pedaço de <strong>fita isolante ou durex nos polos (+ e -)</strong> de baterias de lítio para evitar curto-circuito.</li>
+              <li><strong>Vazando?</strong> Coloque dentro de um saquinho plástico bem fechado antes de transportar.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2">
+          <button type="button" onclick="window.openCollectionMap('bateria')"
+            class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs py-3 px-4 rounded-xl shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2">
+            <span>🗺️</span> Ver Pontos de Pilhas/Baterias no Mapa ↗
+          </button>
+          <button type="button" onclick="window.openExternalUrl('https://greeneletron.org.br/localizador')"
+            class="w-full bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-slate-200 font-bold text-[11px] py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-1.5">
+            <span>🌐</span> Localizador Oficial Green Eletron ↗
+          </button>
+        </div>
+      </div>
+
+      <!-- CARD 3: ÓLEO DE COZINHA USADO -->
+      <div id="card-sw-oleo" class="glass-panel p-6 rounded-3xl border border-emerald-500/30 flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-2xl">🛢️</div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+              Vira Sabão &amp; Biodiesel
+            </span>
+          </div>
+
+          <div>
+            <h3 class="text-lg font-extrabold text-white">Óleo de Fritura Usado</h3>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              Apenas 1 litro de óleo despejado na pia contamina até <strong>25 mil litros de água</strong> e entope tubulações.
+            </p>
+          </div>
+
+          <div class="glass-subcard p-3.5 rounded-2xl space-y-2 text-xs">
+            <span class="font-extrabold text-emerald-200 block text-[11px] uppercase tracking-wider">Como armazenar para entrega:</span>
+            <ul class="text-slate-300 space-y-1.5 list-disc list-inside text-[11px] leading-relaxed">
+              <li><strong>1. Espere esfriar:</strong> Nunca despeje óleo quente em garrafas plásticas.</li>
+              <li><strong>2. Coe os restos:</strong> Passe por uma peneira para tirar pedaços de comida e guarde em uma <strong>garrafa PET bem tampada</strong>.</li>
+              <li><strong>3. Onde levar:</strong> Supermercados, ONGs ambientais, escolas, associações de bairro e Ecopontos.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2">
+          <button type="button" onclick="window.openCollectionMap('oleo')"
+            class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+            <span>🗺️</span> Ver Coleta de Óleo no Mapa ↗
+          </button>
+          <button type="button" onclick="window.openExternalUrl('https://oleosustentavel.org.br/')"
+            class="w-full bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-slate-200 font-bold text-[11px] py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-1.5">
+            <span>🌐</span> Programa Óleo Sustentável (ABIOVE) ↗
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- DICA EXTRA: ECOPONTOS MUNICIPAIS -->
+    <div class="glass-panel p-5 rounded-3xl border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-teal-500/15 border border-teal-400/30 flex items-center justify-center text-2xl shrink-0">
+          🏛️
+        </div>
+        <div class="text-xs">
+          <strong class="text-white text-sm block">Ecopontos e PEVs da Prefeitura</strong>
+          <span class="text-slate-400 leading-relaxed">
+            A maioria das cidades possui Ecopontos gratuitos que recebem óleo de cozinha, pilhas, lâmpadas fluorescentes e pequenos eletrodomésticos em um só lugar.
+          </span>
+        </div>
+      </div>
+      <button type="button" onclick="window.openCollectionMap('ecoponto')"
+        class="bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/35 text-teal-200 font-extrabold text-xs px-4 py-2.5 rounded-xl transition shrink-0">
+        Buscar Ecopontos ↗
+      </button>
+    </div>
+
+  </section>
+
+  <script>
+    window.openExternalUrl = function(url) {
+      const win = window.open(url, "_blank", "noopener,noreferrer");
+      if (!win) {
+        window.location.href = url;
+      }
+    };
+
+    window.switchMainTab = function(tab) {
+      const views = {
+        scanner: document.getElementById("view-scanner"),
+        organico: document.getElementById("view-organico"),
+        coleta: document.getElementById("view-coleta")
+      };
+
+      const buttons = {
+        scanner: {
+          el: document.getElementById("tab-btn-scanner"),
+          active: "flex-1 lg:flex-initial whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950 shadow-md transition flex items-center justify-center gap-1.5",
+          inactive: "flex-1 lg:flex-initial whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-white/5 transition flex items-center justify-center gap-1.5"
+        },
+        organico: {
+          el: document.getElementById("tab-btn-organico"),
+          active: "flex-1 lg:flex-initial whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 shadow-md transition flex items-center justify-center gap-1.5",
+          inactive: "flex-1 lg:flex-initial whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold text-amber-200/90 hover:text-amber-100 hover:bg-amber-500/10 transition flex items-center justify-center gap-1.5"
+        },
+        coleta: {
+          el: document.getElementById("tab-btn-coleta"),
+          active: "flex-1 lg:flex-initial whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-extrabold bg-sky-500 text-slate-950 shadow-md transition flex items-center justify-center gap-1.5",
+          inactive: "flex-1 lg:flex-initial whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold text-sky-200/90 hover:text-sky-100 hover:bg-sky-500/10 transition flex items-center justify-center gap-1.5"
+        }
+      };
+
+      Object.keys(views).forEach(function(key) {
+        if (views[key]) {
+          if (key === tab) {
+            views[key].classList.remove("hidden");
+            buttons[key].el.className = buttons[key].active;
+          } else {
+            views[key].classList.add("hidden");
+            buttons[key].el.className = buttons[key].inactive;
+          }
+        }
+      });
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    let userCoords = null;
+
+    window.updateCollectionLinks = function() {};
+
+    window.openCollectionMap = function(type) {
+      const cityInput = document.getElementById("collectionCityInput");
+      const city = cityInput ? cityInput.value.trim() : "";
+      const suffix = city ? " perto de " + city : "";
+
+      const queries = {
+        remedio: "descarte de medicamentos vencidos farmacia" + suffix,
+        bateria: "ponto de coleta pilhas e baterias" + suffix,
+        oleo: "ponto de coleta oleo de cozinha usado" + suffix,
+        ecoponto: "ecoponto coleta seletiva" + suffix
+      };
+
+      const q = queries[type] || ("ponto de coleta reciclagem" + suffix);
+      let url = "";
+
+      if (userCoords && !city) {
+        url = "https://www.google.com/maps/search/" + encodeURIComponent(q) + "/@" + userCoords.lat + "," + userCoords.lng + ",14z";
+      } else {
+        url = "https://www.google.com/maps/search/" + encodeURIComponent(q);
+      }
+
+      window.openExternalUrl(url);
+    };
+
+    window.useMyLocationForPoints = function() {
+      if (!navigator.geolocation) {
+        window.showToast("Seu navegador não suporta geolocalização.", "⚠️");
+        return;
+      }
+
+      const btn = document.getElementById("geoBtn");
+      btn.innerHTML = "<span>⏳</span> Localizando...";
+
+      navigator.geolocation.getCurrentPosition(
+        function(pos) {
+          userCoords = {
+            lat: pos.coords.latitude.toFixed(6),
+            lng: pos.coords.longitude.toFixed(6)
+          };
+          document.getElementById("collectionCityInput").value = "";
+          document.getElementById("geoStatusText").classList.remove("hidden");
+          btn.innerHTML = "<span>✅</span> Localização ativa";
+          window.showToast("Localização capturada! Clique em 'Ver no Mapa'.", "📍");
+        },
+        function() {
+          btn.innerHTML = "<span>🎯</span> Usar minha localização atual";
+          window.showToast("Não foi possível obter o GPS. Digite sua cidade no campo ao lado.", "⚠️");
+        },
+        { timeout: 8000 }
+      );
+    };
+
+    window.filterSpecialWaste = function(type) {
+      const types = ["all", "remedio", "bateria", "oleo"];
+      types.forEach(function(t) {
+        const btn = document.getElementById("sw-filter-" + t);
+        if (btn) {
+          btn.className = t === type
+            ? "px-4 py-2 rounded-xl text-xs font-extrabold bg-sky-500 text-slate-950 shadow-md transition"
+            : "px-4 py-2 rounded-xl text-xs font-bold bg-slate-900/90 border border-white/10 text-slate-300 hover:text-white transition";
+        }
+      });
+
+      ["remedio", "bateria", "oleo"].forEach(function(cardKey) {
+        const card = document.getElementById("card-sw-" + cardKey);
+        if (!card) return;
+        if (type === "all" || type === cardKey) {
+          card.classList.remove("hidden");
+        } else {
+          card.classList.add("hidden");
+        }
+      });
+    };
+
+    const defaultFoods = {
+      "7891008114003": { name: "Bombom Garoto Garotices Caixa", brand: "Garoto • 250g", category: "Doces & Biscoitos", package: "Caixa de Papelão Cartão", bin: "azul" },
+      "7891000438091": { name: "Caixa Bombom Garoto Sortidos", brand: "Garoto • 250g", category: "Doces & Biscoitos", package: "Caixa de Papelão Cartão", bin: "azul" },
+      "7891000325131": { name: "Bombom Nestlé Especialidades Caixa", brand: "Nestlé • 251g", category: "Doces & Biscoitos", package: "Caixa de Papelão Cartão", bin: "azul" },
+      "7894000010014": { name: "Amido de Milho Maizena Caixa", brand: "Maizena • 200g", category: "Grãos & Massas", package: "Caixa de Papelão", bin: "azul" },
+      "7892840815769": { name: "Aveia em Flocos Finos Quaker Caixa", brand: "Quaker • 165g", category: "Grãos & Massas", package: "Caixa de Papelão", bin: "azul" },
+      "7891910001972": { name: "Açúcar Refinado União", brand: "União • 1kg", category: "Grãos & Massas", package: "Pacote de Papel", bin: "azul" },
+      "7891098000163": { name: "Chá Matte Leão Original 25 Sachês", brand: "Matte Leão • 40g", category: "Bebidas", package: "Caixa de Papel Cartão", bin: "azul" },
+
+      "7896256600117": { name: "Leite UHT Integral Tirol Caixa", brand: "Tirol • 1L", category: "Laticínios", package: "Caixa Cartonada Longa Vida (Tetra Pak)", bin: "vermelho" },
+      "7898932973026": { name: "Água Mineral com Gás Divinitá", brand: "Divinitá • 500ml", category: "Bebidas", package: "Garrafa Plástica PET", bin: "vermelho" },
+      "7894900018448": { name: "Refrigerante Coca-Cola PET", brand: "Coca-Cola • 2L", category: "Bebidas", package: "Garrafa Plástica PET", bin: "vermelho" },
+      "7894900530001": { name: "Água Mineral Crystal sem Gás Garrafa", brand: "Crystal • 510ml", category: "Bebidas", package: "Garrafa Plástica PET", bin: "vermelho" },
+      "7896006711254": { name: "Arroz Tipo 1 Camil", brand: "Camil • 5kg", category: "Grãos & Massas", package: "Saco Plástico", bin: "vermelho" },
+      "7897136400155": { name: "Feijão Carioca Tipo 1 Kicaldo", brand: "Kicaldo • 1kg", category: "Grãos & Massas", package: "Saco Plástico", bin: "vermelho" },
+      "7896036090244": { name: "Óleo de Soja Tipo 1 Liza Garrafa", brand: "Liza • 900ml", category: "Molhos & Temperos", package: "Garrafa Plástica PET", bin: "vermelho" },
+      "7891000023808": { name: "Biscoito Chocolate Recheio Baunilha Negresco", brand: "Nestlé • 140g", category: "Doces & Biscoitos", package: "Pacote Plástico", bin: "vermelho" },
+      "7891000249673": { name: "Biscoito Recheado Chocolate Passatempo", brand: "Nestlé • 139g", category: "Doces & Biscoitos", package: "Pacote Plástico", bin: "vermelho" },
+      "7896102500844": { name: "Milho Verde em Conserva Quero Sachê", brand: "Quero • 170g", category: "Enlatados & Conservas", package: "Sachê Plástico", bin: "vermelho" },
+      "7896102500165": { name: "Molho de Tomate Tradicional Quero Sachê", brand: "Quero • 240g", category: "Molhos & Temperos", package: "Sachê Plástico", bin: "vermelho" },
+      "7896048283405": { name: "Vinagre de Álcool Castelo Garrafa", brand: "Castelo • 750ml", category: "Molhos & Temperos", package: "Garrafa Plástica PET", bin: "vermelho" },
+      "7896292301597": { name: "Molho Barbecue Soeto Frasco", brand: "Soeto • 330g", category: "Molhos & Temperos", package: "Frasco Plástico", bin: "vermelho" },
+
+      "7894900010015": { name: "Refrigerante Coca-Cola Original Lata", brand: "Coca-Cola • 350ml", category: "Bebidas", package: "Lata de Alumínio", bin: "amarelo" },
+      "7894900700015": { name: "Refrigerante Coca-Cola Zero Açúcar Lata", brand: "Coca-Cola • 350ml", category: "Bebidas", package: "Lata de Alumínio", bin: "amarelo" },
+      "7891149010509": { name: "Cerveja Chopp Original Brahma Lata", brand: "Brahma • 350ml", category: "Bebidas", package: "Lata de Alumínio", bin: "amarelo" },
+      "7891991000826": { name: "Refrigerante Guaraná Antarctica Lata", brand: "Antarctica • 350ml", category: "Bebidas", package: "Lata de Alumínio", bin: "amarelo" },
+      "7891000352175": { name: "Achocolatado em Pó Nescau Lata", brand: "Nestlé • 370g", category: "Laticínios", package: "Lata Metálica", bin: "amarelo" },
+      "7891000323571": { name: "Achocolatado em Pó Nescau Lata", brand: "Nestlé • 350g", category: "Laticínios", package: "Lata Metálica", bin: "amarelo" },
+      "7891000100103": { name: "Leite Condensado Integral Moça Lata", brand: "Nestlé • 395g", category: "Laticínios", package: "Lata de Aço", bin: "amarelo" },
+      "7896102506082": { name: "Milho Verde Quero Lata", brand: "Quero • 170g", category: "Enlatados & Conservas", package: "Lata de Aço", bin: "amarelo" },
+
+      "7894000050034": { name: "Maionese Hellmann's Pote de Vidro", brand: "Hellmann's • 500g", category: "Molhos & Temperos", package: "Pote de Vidro", bin: "verde" },
+      "5601252231164": { name: "Azeite de Oliva Extra Virgem Clássico Gallo", brand: "Gallo • 500ml", category: "Molhos & Temperos", package: "Garrafa de Vidro", bin: "verde" }
+    };
+
+    const disposalGuides = {
+      azul: {
+        icon: "🟦",
+        text: "Lixeira Azul — Papel / Papelão",
+        cls: "bg-blue-950/80 border-blue-400/50 text-blue-100",
+        steps: [
+          "Retire sacos plásticos internos ou restos de alimento antes de descartar.",
+          "Desmonte ou dobre a caixa para reduzir o volume na lixeira.",
+          "Mantenha o papel seco e limpo (papéis engordurados vão no lixo comum)."
+        ]
+      },
+      vermelho: {
+        icon: "🟥",
+        text: "Lixeira Vermelha — Plástico / Cartonado",
+        cls: "bg-red-950/80 border-red-400/50 text-red-100",
+        steps: [
+          "Esvazie completamente o conteúdo da embalagem ou garrafa.",
+          "Passe uma rápida água (enxágue leve) em caixas de leite, sachês ou frascos para evitar mau cheiro.",
+          "Amasse garrafas PET ou caixas longa vida e mantenha a tampinha rosqueada."
+        ]
+      },
+      amarelo: {
+        icon: "🟨",
+        text: "Lixeira Amarela — Metal / Lata",
+        cls: "bg-yellow-950/80 border-yellow-400/50 text-yellow-100",
+        steps: [
+          "Esvazie todo o líquido ou alimento e passe uma rápida água por dentro.",
+          "Cuidado com bordas cortantes em latas de conserva (empurre a tampa para dentro).",
+          "Se possível, amasse a lata de alumínio para economizar espaço."
+        ]
+      },
+      verde: {
+        icon: "🟩",
+        text: "Lixeira Verde — Vidro",
+        cls: "bg-emerald-950/80 border-emerald-400/50 text-emerald-100",
+        steps: [
+          "Retire a tampa metálica ou plástica (descarte a tampa na lixeira amarela ou vermelha).",
+          "Enxágue o pote ou garrafa por dentro para remover restos de molho, azeite ou conservas.",
+          "Não quebre o vidro; se estiver trincado, embrulhe em jornal ou papelão antes de descartar."
+        ]
+      }
+    };
+
+    let savedFoods = {};
+    let currentBinFilter = "all";
+    let html5QrCode = null;
+    let isScanning = false;
+    let selectedCameraId = null;
+    let lastCode = "";
+    let lastCodeTime = 0;
+    let currentDisplayedCode = "";
+
+    window.showToast = function(msg, icon) {
+      const toast = document.getElementById("toast");
+      if (!toast) return;
+      document.getElementById("toastMsg").innerText = msg;
+      document.getElementById("toastIcon").innerText = icon || "✅";
+      toast.classList.remove("translate-x-[130%]", "opacity-0");
+      setTimeout(function() {
+        toast.classList.add("translate-x-[130%]", "opacity-0");
+      }, 2800);
+    };
+
+    function getAllFoods() {
+      return Object.assign({}, defaultFoods, savedFoods);
+    }
+
+    function findFoodByScannedCode(rawCode) {
+      const all = getAllFoods();
+      const digitsOnly = String(rawCode).replace(/\D/g, "");
+      if (!digitsOnly) return null;
+
+      const noLeadingZero = digitsOnly.replace(/^0+/, "");
+      const candidates = [
+        digitsOnly,
+        noLeadingZero,
+        noLeadingZero.padStart(13, "0"),
+        digitsOnly.slice(0, 13)
+      ];
+
+      for (let i = 0; i < candidates.length; i++) {
+        const candidate = candidates[i];
+        if (candidate && all[candidate]) {
+          return { matchedCode: candidate, food: all[candidate] };
+        }
+      }
+
+      const entries = Object.entries(all);
+      for (let i = 0; i < entries.length; i++) {
+        const key = entries[i][0];
+        const item = entries[i][1];
+        const cleanKey = key.replace(/\D/g, "").replace(/^0+/, "");
+        if (cleanKey && cleanKey === noLeadingZero) {
+          return { matchedCode: key, food: item };
+        }
+      }
+
+      return null;
+    }
+
+    function isValidEAN13(code) {
+      if (!/^\d{13}$/.test(code)) return false;
+      const digits = code.split("").map(Number);
+      const checkDigit = digits.pop();
+      const sum = digits.reduce(function(acc, d, idx) {
+        return acc + d * (idx % 2 === 0 ? 1 : 3);
+      }, 0);
+      const calculated = (10 - (sum % 10)) % 10;
+      return checkDigit === calculated;
+    }
+
+    function generateValidEAN13() {
+      const base = "789" + String(Math.floor(100000000 + Math.random() * 900000000));
+      const digits = base.split("").map(Number);
+      const sum = digits.reduce(function(acc, d, idx) {
+        return acc + d * (idx % 2 === 0 ? 1 : 3);
+      }, 0);
+      const checkDigit = (10 - (sum % 10)) % 10;
+      return base + checkDigit;
+    }
+
+    const knownBrands = [
+      "Nestlé", "Garoto", "Coca-Cola", "Brahma", "Stella Artois", "Quero", "Camil",
+      "Kicaldo", "Wickbold", "Bauducco", "Hellmann's", "Gallo", "Liza", "União",
+      "Quaker", "Maizena", "Itambé", "Piracanjuba", "Danone", "Sadia", "Perdigão",
+      "Aurora", "Gomes da Costa", "Coqueiro", "Doritos", "Elma Chips", "Dr. Oetker",
+      "Leão", "Matte Leão", "Queensberry", "Renata", "Barilla", "Heinz", "Nescau",
+      "Nescafé", "Antarctica", "Passatempo", "Crystal", "Castelo", "Soeto", "Tirol", "Divinitá"
+    ];
+
+    const knowledgeRules = [
+      {
+        keywords: ["lata", "refrigerante", "cerveja", "milho", "ervilha", "sardinha", "atum", "leite condensado", "creme de leite lata"],
+        category: "Enlatados & Conservas",
+        package: "Lata Metálica / Alumínio",
+        bin: "amarelo",
+        binLabel: "Lixeira Amarela (Metal)"
+      },
+      {
+        keywords: ["vidro", "geleia", "azeite", "palmito", "azeitona", "cafe soluvel", "pote vidro", "long neck", "vinho", "pimenta", "suco de uva"],
+        category: "Enlatados & Conservas",
+        package: "Pote ou Garrafa de Vidro",
+        bin: "verde",
+        binLabel: "Lixeira Verde (Vidro)"
+      },
+      {
+        keywords: ["leite", "tirol", "iogurte", "requeijao", "manteiga", "queijo", "leite em po", "achocolatado"],
+        category: "Laticínios",
+        package: "Caixa Cartonada / Embalagem Plástica",
+        bin: "vermelho",
+        binLabel: "Lixeira Vermelha (Plástico/Cartonado)"
+      },
+      {
+        keywords: ["caixa", "bombom", "chocolate", "cereal", "aveia", "maisena", "amido", "cha", "matte", "sache cha", "papelao", "gelatina", "farinha lactea", "pacote de papel", "acucar"],
+        category: "Doces & Biscoitos",
+        package: "Caixa de Papelão Cartão",
+        bin: "azul",
+        binLabel: "Lixeira Azul (Papel)"
+      },
+      {
+        keywords: ["arroz", "feijao", "macarrao", "farinha", "sal", "pao", "bisnaguinha", "biscoito", "bolacha", "passatempo", "salgadinho", "pet", "garrafa", "agua", "divinita", "oleo", "vinagre", "ketchup", "maionese", "barbecue", "molho", "squeeze", "sache"],
+        category: "Grãos & Massas",
+        package: "Embalagem Plástica Flexível / PET",
+        bin: "vermelho",
+        binLabel: "Lixeira Vermelha (Plástico)"
+      }
+    ];
+
+    window.aiAnalyzeBarcode = function(code) {
+      const clean = code.trim();
+      const helperText = document.getElementById("aiHelperText");
+      if (clean.length === 13) {
+        const valid = isValidEAN13(clean);
+        const origin = (clean.startsWith("789") || clean.startsWith("790")) ? "Brasil (GS1)" : "Internacional";
+        helperText.innerHTML = valid
+          ? "✅ GTIN-13 válido (" + origin + "). Clique em <strong>Cosmos ↗</strong> ou digite o nome!"
+          : "⚠️ Atenção: o dígito verificador deste EAN-13 não bate com o padrão GS1.";
+      } else if (clean.startsWith("789") || clean.startsWith("790")) {
+        helperText.innerHTML = "Prefixo brasileiro detectado (<strong>GS1 " + clean.slice(0, 3) + "</strong>).";
+      }
+    };
+
+    window.aiSmartAssist = function(rawText) {
+      const text = rawText.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const helperText = document.getElementById("aiHelperText");
+
+      if (text.trim().length < 2) {
+        helperText.innerHTML = "Digite ou fale o alimento que eu preencho marca, peso, categoria, embalagem e lixeira!";
+        return;
+      }
+
+      let detectedBrand = "";
+      for (let i = 0; i < knownBrands.length; i++) {
+        const brand = knownBrands[i];
+        const normBrand = brand.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        if (text.includes(normBrand)) {
+          detectedBrand = brand;
+          break;
+        }
+      }
+
+      const weightMatch = rawText.match(/(\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l))\b/i);
+      const detectedWeight = weightMatch ? weightMatch[0] : "";
+
+      const brandInput = document.getElementById("inputBrand");
+      if (detectedBrand || detectedWeight) {
+        brandInput.value = [detectedBrand, detectedWeight].filter(Boolean).join(" • ");
+      }
+
+      for (let i = 0; i < knowledgeRules.length; i++) {
+        const rule = knowledgeRules[i];
+        if (rule.keywords.some(function(k) { return text.includes(k); })) {
+          let finalCategory = rule.category;
+
+          if (text.includes("refrigerante") || text.includes("cerveja") || text.includes("suco") || text.includes("agua") || text.includes("cha") || text.includes("matte") || text.includes("cafe")) {
+            finalCategory = "Bebidas";
+          } else if (text.includes("biscoito") || text.includes("bolacha") || text.includes("passatempo") || text.includes("chocolate") || text.includes("bombom") || text.includes("salgadinho")) {
+            finalCategory = "Doces & Biscoitos";
+          } else if (text.includes("azeite") || text.includes("oleo") || text.includes("vinagre") || text.includes("maionese") || text.includes("barbecue") || text.includes("molho") || text.includes("ketchup") || text.includes("pimenta")) {
+            finalCategory = "Molhos & Temperos";
+          } else if (text.includes("leite") || text.includes("iogurte") || text.includes("queijo")) {
+            finalCategory = "Laticínios";
+          }
+
+          document.getElementById("inputCategory").value = finalCategory;
+          document.getElementById("inputPackage").value = rule.package;
+          document.getElementById("inputBin").value = rule.bin;
+
+          helperText.innerHTML = "✨ IA detectou: <strong>" + finalCategory + "</strong> • " + rule.package + " → <strong>" + rule.binLabel + "</strong>.";
+          return;
+        }
+      }
+
+      helperText.innerHTML = "Continue digitando ou clique em <strong>✨ Completar</strong> para sugerir a embalagem.";
+    };
+
+    window.forceAiComplete = function() {
+      const nameInput = document.getElementById("inputName");
+      if (!nameInput.value.trim()) {
+        nameInput.focus();
+        window.showToast("Digite o nome do alimento primeiro!", "🤖");
+        return;
+      }
+
+      window.aiSmartAssist(nameInput.value);
+
+      const pkgInput = document.getElementById("inputPackage");
+      if (!pkgInput.value.trim()) {
+        pkgInput.value = "Embalagem Plástica Padrão";
+        document.getElementById("inputBin").value = "vermelho";
+        document.getElementById("aiHelperText").innerHTML = "Preenchi com o padrão de embalagem plástica (<strong>Lixeira Vermelha</strong>).";
+      }
+      window.showToast("Campos completados pela IA!", "✨");
+    };
+
+    window.openCosmosLookup = function() {
+      const code = document.getElementById("inputBarcode").value.trim();
+      const name = document.getElementById("inputName").value.trim();
+      const query = code || name || "alimentos";
+      window.openExternalUrl("https://cosmos.bluesoft.com.br/pesquisar?q=" + encodeURIComponent(query));
+    };
+
+    window.openCosmosFromResult = function() {
+      const query = currentDisplayedCode || "alimentos";
+      window.openExternalUrl("https://cosmos.bluesoft.com.br/pesquisar?q=" + encodeURIComponent(query));
+    };
+
+    window.applyPackagePreset = function(pkgName, binColor) {
+      document.getElementById("inputPackage").value = pkgName;
+      document.getElementById("inputBin").value = binColor;
+      window.showToast("Definido: " + pkgName, "♻️");
+    };
+
+    window.generateTempCode = function() {
+      const validCode = generateValidEAN13();
+      document.getElementById("inputBarcode").value = validCode;
+      window.aiAnalyzeBarcode(validCode);
+      window.showToast("Código EAN-13 válido gerado!", "🔢");
+    };
+
+    window.startVoiceInput = function() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        window.showToast("Seu navegador não suporta ditado por voz.", "⚠️");
+        return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = "pt-BR";
+      recognition.interimResults = false;
+
+      const btn = document.getElementById("voiceBtn");
+      btn.innerText = "🔴";
+      window.showToast("Pode falar o nome do alimento...", "🎤");
+
+      recognition.onresult = function(event) {
+        const spokenText = event.results[0][0].transcript;
+        const formatted = spokenText.charAt(0).toUpperCase() + spokenText.slice(1);
+        document.getElementById("inputName").value = formatted;
+        window.aiSmartAssist(formatted);
+        window.showToast('Reconhecido: "' + formatted + '"', "✅");
+      };
+
+      recognition.onerror = function() {
+        window.showToast("Não consegui ouvir. Tente novamente.", "⚠️");
+      };
+      recognition.onend = function() {
+        btn.innerText = "🎤";
+      };
+
+      recognition.start();
+    };
+
+    function playBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.12);
+      } catch (e) {}
+    }
+
+    function loadFoods() {
+      try {
+        const raw = localStorage.getItem("alimentos_scanner_db_v10");
+        savedFoods = raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        savedFoods = {};
+      }
+      window.renderFoodList();
+    }
+
+    async function initCameras() {
+      const statusEl = document.getElementById("camStatus");
+      const fallbackEl = document.getElementById("cameraFallback");
+      const fallbackMsg = document.getElementById("cameraFallbackMsg");
+
+      if (typeof Html5Qrcode === "undefined") {
+        if (statusEl) statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Modo Manual</span>';
+        if (fallbackMsg) fallbackMsg.innerText = "Leitor por câmera indisponível offline. Use a busca manual por código abaixo.";
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (statusEl) statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Sem HTTPS</span>';
+        if (fallbackMsg) fallbackMsg.innerText = "O navegador bloqueia a câmera em arquivos locais (file://). Digite o código abaixo ou use HTTPS.";
+        if (fallbackEl) fallbackEl.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        const cameras = await Html5Qrcode.getCameras();
+        if (cameras && cameras.length > 0) {
+          const select = document.getElementById("cameraSelect");
+          select.innerHTML = cameras.map(function(c, i) {
+            return '<option value="' + c.id + '">' + (c.label || ("Câmera " + (i + 1))) + "</option>";
+          }).join("");
+
+          if (cameras.length > 1) {
+            document.getElementById("cameraSelectBox").classList.remove("hidden");
+          }
+
+          const backCam = cameras.find(function(c) { return /back|traseira|environment/i.test(c.label); });
+          selectedCameraId = backCam ? backCam.id : cameras[0].id;
+          select.value = selectedCameraId;
+          await window.startScanner(selectedCameraId);
+        } else {
+          if (statusEl) statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-500"></span><span>Sem câmera</span>';
+          if (fallbackMsg) fallbackMsg.innerText = "Nenhuma webcam encontrada. Digite o código manualmente abaixo.";
+        }
+      } catch (err) {
+        if (statusEl) statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-400"></span><span>Bloqueada</span>';
+        if (fallbackMsg) fallbackMsg.innerText = "Libere o acesso à câmera no navegador e clique em Ativar Câmera.";
+      }
+    }
+
+    window.startScanner = async function(cameraId) {
+      if (typeof Html5Qrcode === "undefined") {
+        window.showToast("Biblioteca de câmera não carregada. Use a busca manual.", "⚠️");
+        return;
+      }
+
+      const camToUse = cameraId || selectedCameraId;
+      const statusEl = document.getElementById("camStatus");
+      const fallbackEl = document.getElementById("cameraFallback");
+      const overlayEl = document.getElementById("scanOverlay");
+
+      try {
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode("reader");
+        }
+
+        if (isScanning) {
+          await html5QrCode.stop();
+          isScanning = false;
+        }
+
+        if (fallbackEl) fallbackEl.classList.add("hidden");
+        if (statusEl) statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span>Conectando...</span>';
+
+        await html5QrCode.start(
+          camToUse ? { deviceId: { exact: camToUse } } : { facingMode: "environment" },
+          { fps: 15, qrbox: { width: 260, height: 110 } },
+          function(decodedText) {
+            const now = Date.now();
+            if (decodedText !== lastCode || now - lastCodeTime > 2500) {
+              lastCode = decodedText;
+              lastCodeTime = now;
+              playBeep();
+              window.handleBarcodeDetected(decodedText);
+            }
+          },
+          function() {}
+        );
+
+        isScanning = true;
+        if (overlayEl) overlayEl.classList.remove("hidden");
+        if (statusEl) statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Leitor Ativo</span>';
+      } catch (err) {
+        isScanning = false;
+        if (overlayEl) overlayEl.classList.add("hidden");
+        if (statusEl) statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-500"></span><span>Câmera Inativa</span>';
+        if (fallbackEl) fallbackEl.classList.remove("hidden");
+      }
+    };
+
+    window.changeCamera = async function(camId) {
+      selectedCameraId = camId;
+      await window.startScanner(camId);
+    };
+
+    window.restartScanner = async function() {
+      if (selectedCameraId) {
+        await window.startScanner(selectedCameraId);
+      } else {
+        await initCameras();
+      }
+    };
+
+    window.scanFromFile = async function(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (typeof Html5Qrcode === "undefined") {
+        window.showToast("Leitor de imagem indisponível offline.", "⚠️");
+        return;
+      }
+
+      try {
+        const wasRunning = isScanning;
+        if (wasRunning && html5QrCode) {
+          await html5QrCode.stop();
+          isScanning = false;
+          document.getElementById("scanOverlay").classList.add("hidden");
+        }
+
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode("reader");
+        }
+
+        const code = await html5QrCode.scanFile(file, true);
+        playBeep();
+        window.handleBarcodeDetected(code);
+        window.showToast("Código lido: " + code, "🖼️");
+
+        if (wasRunning) await window.startScanner(selectedCameraId);
+      } catch (err) {
+        window.showToast("Não foi possível ler o código nessa foto.", "⚠️");
+        if (selectedCameraId) await window.startScanner(selectedCameraId);
+      } finally {
+        event.target.value = "";
+      }
+    };
+
+    window.searchManual = function() {
+      const code = document.getElementById("manualBarcode").value.trim();
+      if (!code) {
+        window.showToast("Digite um número de código de barras primeiro.", "⚠️");
+        return;
+      }
+      window.handleBarcodeDetected(code);
+    };
+
+    window.handleBarcodeDetected = function(rawCode) {
+      window.switchMainTab("scanner");
+      const found = findFoodByScannedCode(rawCode);
+      const resultCard = document.getElementById("foodResultCard");
+      const notFoundBadge = document.getElementById("notFoundBadge");
+
+      if (found) {
+        const matchedCode = found.matchedCode;
+        const food = found.food;
+        currentDisplayedCode = matchedCode;
+
+        document.getElementById("resBarcode").innerText = "EAN: " + matchedCode;
+        document.getElementById("resName").innerText = food.name;
+        document.getElementById("resBrand").innerText = food.brand || "Marca não informada";
+        document.getElementById("resCategory").innerText = food.category;
+        document.getElementById("resPackage").innerText = food.package;
+
+        const guide = disposalGuides[food.bin] || disposalGuides.azul;
+        document.getElementById("resBinIcon").innerText = guide.icon;
+        document.getElementById("resBinText").innerText = guide.text;
+        document.getElementById("resBinBox").className = "p-5 rounded-2xl space-y-3.5 border-2 transition-all " + guide.cls;
+
+        const stepsList = document.getElementById("resDisposalSteps");
+        stepsList.innerHTML = guide.steps.map(function(step) { return "<li>" + step + "</li>"; }).join("");
+
+        resultCard.classList.remove("hidden");
+        notFoundBadge.classList.add("hidden");
+        document.getElementById("formTitle").innerHTML = '<span class="text-emerald-400">✨</span> Cadastro Assistido por IA';
+        resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        window.showToast(food.name + " → " + guide.text, guide.icon);
+      } else {
+        const cleanCode = String(rawCode).replace(/\D/g, "").replace(/^0+(?=\d{13}$)/, "") || rawCode.trim();
+        currentDisplayedCode = cleanCode;
+
+        resultCard.classList.add("hidden");
+        notFoundBadge.classList.remove("hidden");
+        document.getElementById("formTitle").innerHTML = '<span class="text-amber-400">📝</span> Cadastrar Alimento Lido';
+        document.getElementById("inputBarcode").value = cleanCode;
+        document.getElementById("inputName").value = "";
+        document.getElementById("inputBrand").value = "";
+        document.getElementById("inputPackage").value = "";
+        window.aiAnalyzeBarcode(cleanCode);
+        document.getElementById("registerCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        document.getElementById("inputName").focus();
+        window.showToast("Código ainda não cadastrado! Preencha abaixo.", "📝");
+      }
+    };
+
+    window.editCurrentFood = function() {
+      const code = currentDisplayedCode || document.getElementById("resBarcode").innerText.replace("EAN: ", "").trim();
+      const found = findFoodByScannedCode(code);
+      if (!found) return;
+
+      const matchedCode = found.matchedCode;
+      const food = found.food;
+      document.getElementById("formTitle").innerHTML = '<span class="text-sky-400">✏️</span> Editando Alimento';
+      document.getElementById("inputBarcode").value = matchedCode;
+      document.getElementById("inputName").value = food.name;
+      document.getElementById("inputBrand").value = food.brand || "";
+      document.getElementById("inputCategory").value = food.category;
+      document.getElementById("inputPackage").value = food.package;
+      document.getElementById("inputBin").value = food.bin;
+      document.getElementById("registerCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      document.getElementById("inputName").focus();
+    };
+
+    window.saveFood = function(event) {
+      event.preventDefault();
+      const rawCode = document.getElementById("inputBarcode").value.trim();
+      const code = rawCode.replace(/\D/g, "").replace(/^0+(?=\d{13}$)/, "") || rawCode;
+
+      savedFoods[code] = {
+        name: document.getElementById("inputName").value.trim(),
+        brand: document.getElementById("inputBrand").value.trim(),
+        category: document.getElementById("inputCategory").value,
+        package: document.getElementById("inputPackage").value.trim(),
+        bin: document.getElementById("inputBin").value
+      };
+
+      try {
+        localStorage.setItem("alimentos_scanner_db_v10", JSON.stringify(savedFoods));
+      } catch (e) {}
+
+      document.getElementById("foodForm").reset();
+      document.getElementById("notFoundBadge").classList.add("hidden");
+      document.getElementById("formTitle").innerHTML = '<span class="text-emerald-400">✨</span> Cadastro Assistido por IA';
+      document.getElementById("aiHelperText").innerHTML = "Salvo! Escaneie outro produto ou digite o nome para cadastrar.";
+
+      window.renderFoodList();
+      window.handleBarcodeDetected(code);
+      window.showToast("Alimento salvo no cadastro!", "💾");
+    };
+
+    window.deleteFood = function(code) {
+      if (savedFoods[code]) {
+        delete savedFoods[code];
+        try {
+          localStorage.setItem("alimentos_scanner_db_v10", JSON.stringify(savedFoods));
+        } catch (e) {}
+        window.renderFoodList();
+        window.showToast("Item removido do cadastro.", "🗑️");
+      }
+    };
+
+    window.setBinFilter = function(bin) {
+      currentBinFilter = bin;
+      ["all", "azul", "vermelho", "amarelo", "verde"].forEach(function(b) {
+        const btn = document.getElementById("filter-" + b);
+        if (!btn) return;
+        if (b === bin) {
+          btn.className = "px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold transition";
+        } else {
+          btn.className = "px-2.5 py-1.5 rounded-xl text-slate-300 hover:bg-white/5 font-semibold transition";
+        }
+      });
+      window.renderFoodList();
+    };
+
+    window.renderFoodList = function() {
+      const all = getAllFoods();
+      const query = document.getElementById("filterInput").value.toLowerCase().trim();
+      const tbody = document.getElementById("foodTableBody");
+
+      const totalCount = Object.keys(all).length + " itens";
+      document.getElementById("totalBadge").innerText = totalCount;
+      document.getElementById("totalBadgeMobile").innerText = totalCount;
+
+      const binBadges = {
+        azul: '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-500/15 text-blue-300 border border-blue-400/25">🟦 Azul</span>',
+        vermelho: '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-500/15 text-red-300 border border-red-400/25">🟥 Vermelha</span>',
+        amarelo: '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-yellow-500/15 text-yellow-300 border border-yellow-400/25">🟨 Amarela</span>',
+        verde: '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">🟩 Verde</span>'
+      };
+
+      const filtered = Object.entries(all).filter(function(entry) {
+        const code = entry[0];
+        const item = entry[1];
+        const matchesBin = currentBinFilter === "all" || item.bin === currentBinFilter;
+        const matchesText =
+          code.includes(query) ||
+          item.name.toLowerCase().includes(query) ||
+          (item.brand && item.brand.toLowerCase().includes(query)) ||
+          item.category.toLowerCase().includes(query);
+        return matchesBin && matchesText;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400 text-xs">Nenhum produto encontrado com esse filtro.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(function(entry) {
+        const code = entry[0];
+        const item = entry[1];
+        return (
+          '<tr class="hover:bg-white/[0.03] transition group">' +
+            '<td class="py-3 px-4 font-mono text-xs text-emerald-400 whitespace-nowrap">' +
+              '<button type="button" onclick="window.openExternalUrl(\'https://cosmos.bluesoft.com.br/pesquisar?q=' + encodeURIComponent(code) + '\')" class="hover:underline">' + code + '</button>' +
+            '</td>' +
+            '<td class="py-3 px-4">' +
+              '<span class="font-bold text-white block text-xs sm:text-sm group-hover:text-emerald-200 transition">' + item.name + '</span>' +
+              '<span class="text-[11px] text-slate-400">' + (item.brand || "Sem marca") + ' • ' + item.package + '</span>' +
+            '</td>' +
+            '<td class="py-3 px-4 text-slate-300 hidden md:table-cell">' + item.category + '</td>' +
+            '<td class="py-3 px-4 whitespace-nowrap">' + (binBadges[item.bin] || item.bin) + '</td>' +
+            '<td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">' +
+              '<button type="button" onclick="window.handleBarcodeDetected(\'' + code + '\')" class="bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-200 font-bold px-3 py-1.5 rounded-xl border border-emerald-400/25 transition">Ver descarte</button>' +
+              (savedFoods[code] ? '<button type="button" onclick="window.deleteFood(\'' + code + '\')" class="bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 font-bold px-2.5 py-1.5 rounded-xl border border-rose-500/25 transition" title="Excluir">✕</button>' : '') +
+            '</td>' +
+          '</tr>'
+        );
+      }).join("");
+    };
+
+    document.addEventListener("DOMContentLoaded", function() {
+      loadFoods();
+      initCameras();
+    });
+  </script>
+</body>
+</html>
